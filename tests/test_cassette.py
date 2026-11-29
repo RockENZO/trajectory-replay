@@ -60,3 +60,54 @@ def test_save_rejects_nonfinite_arguments_without_replacing_cassette(tmp_path, v
         save([ToolCall("fetch", {"nested": [value]}, result="ok")], path)
 
     assert path.read_bytes() == original
+
+
+def _write(tmp_path, text):
+    path = tmp_path / "cassette.json"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("text, message", [
+    ('[{"name": "fetch", "arguments": {"limit": NaN}, "result": "ok"}]', "non-finite number NaN"),
+    ('[{"name": "fetch", "arguments": {"limit": -Infinity}, "result": "ok"}]', "non-finite number -Infinity"),
+    ('[{"name": "fetch", "arguments": {"limit": [1e999]}, "result": "ok"}]', "step 0: arguments hold a non-finite"),
+    ('{"name": "fetch"}', "expected a list of steps"),
+    ('["fetch"]', "step 0: expected an object"),
+    ('[{"arguments": {}, "result": "ok"}]', "step 0: missing name"),
+    ('[{"name": "fetch", "arguments": {}, "result": "ok", "extra": 1}]', "unknown field"),
+    ('[{"name": "", "arguments": {}, "result": "ok"}]', "name must be a non-empty string"),
+    ('[{"name": "fetch", "arguments": ["u"], "result": "ok"}]', "arguments must be an object"),
+    ('[{"name": "fetch", "arguments": {}, "result": 3}]', "result must be a string"),
+    ('[{"name": "fetch", "arguments": {}, "result": "ok"}, {"name": "write", "arguments": {}}]',
+     "step 1: needs a result or an error"),
+    ('[{"name": "fetch", "arguments": {}, "result": "ok"}', "cassette .*: Expecting"),
+])
+def test_load_rejects_malformed_cassettes_with_the_step(tmp_path, text, message):
+    path = _write(tmp_path, text)
+    with pytest.raises(ValueError, match=message) as info:
+        load(path)
+    assert str(path) in str(info.value)
+
+
+def test_load_accepts_errors_empty_results_and_call_ids(tmp_path):
+    calls = [
+        ToolCall("fetch", {"url": "x", "flags": [True, None, 1.5]}, error="unknown url: x", call_id="c1"),
+        ToolCall("write", {}, result=""),
+    ]
+    path = tmp_path / "cassette.json"
+    save(calls, path)
+    assert load(path) == calls
+
+
+def test_save_refuses_steps_without_result_or_error(tmp_path):
+    path = tmp_path / "cassette.json"
+    with pytest.raises(ValueError, match="step 1 \\(write\\) has neither"):
+        save([GOLD[0], ToolCall("write", {})], path)
+    assert not path.exists()
+
+
+def test_replay_of_a_step_without_result_or_error_is_an_error_not_none():
+    tools = Replayer([ToolCall("fetch", {"url": "u"})]).tools()
+    with pytest.raises(ValueError, match="neither a result nor an error"):
+        tools["fetch"](url="u")

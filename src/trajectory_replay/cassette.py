@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+import math
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -65,7 +66,9 @@ class Replayer:
             self._pos += 1
             if step.error is not None:
                 raise RuntimeError(step.error)
-            assert step.result is not None
+            if step.result is None:
+                # Not an assert: under ``python -O`` the replay would silently return None.
+                raise ValueError(f"step {self._pos - 1} ({step.name}) has neither a result nor an error")
             return step.result
 
         return call
@@ -79,9 +82,15 @@ class Replayer:
 
 
 def save(calls: list[ToolCall], path: str | Path) -> None:
-    """Write a cassette as sorted, indented JSON with finite numbers only."""
+    """Write a cassette as sorted, indented JSON with finite numbers only.
+
+    Every step needs a result or an error, as :func:`load` requires. Nothing is written if a
+    step is refused.
+    """
     data = []
-    for call in calls:
+    for index, call in enumerate(calls):
+        if call.result is None and call.error is None:
+            raise ValueError(f"step {index} ({call.name}) has neither a result nor an error")
         item = asdict(call)
         if item["call_id"] is None:  # keep cassettes written before call ids existed byte-identical
             del item["call_id"]
@@ -89,7 +98,61 @@ def save(calls: list[ToolCall], path: str | Path) -> None:
     Path(path).write_text(json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
 
+_FIELDS = frozenset(f.name for f in fields(ToolCall))
+_REQUIRED = frozenset({"name", "arguments"})
+
+
+def _reject_constant(name: str) -> Any:
+    raise ValueError(f"non-finite number {name} is not JSON")
+
+
+def _finite(value: Any) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, dict):
+        return all(_finite(v) for v in value.values())
+    if isinstance(value, list):
+        return all(_finite(v) for v in value)
+    return True
+
+
+def _step(item: Any, index: int) -> ToolCall:
+    if not isinstance(item, dict):
+        raise ValueError(f"step {index}: expected an object, got {type(item).__name__}")
+    missing = _REQUIRED - item.keys()
+    if missing:
+        raise ValueError(f"step {index}: missing {', '.join(sorted(missing))}")
+    unknown = item.keys() - _FIELDS
+    if unknown:
+        raise ValueError(f"step {index}: unknown field(s) {', '.join(sorted(unknown))}")
+    if not isinstance(item["name"], str) or not item["name"]:
+        raise ValueError(f"step {index}: name must be a non-empty string")
+    if not isinstance(item["arguments"], dict):
+        raise ValueError(f"step {index}: arguments must be an object")
+    if not _finite(item["arguments"]):
+        raise ValueError(f"step {index}: arguments hold a non-finite number")
+    for key in ("result", "error", "call_id"):
+        if item.get(key) is not None and not isinstance(item[key], str):
+            raise ValueError(f"step {index}: {key} must be a string or null")
+    if item.get("result") is None and item.get("error") is None:
+        raise ValueError(f"step {index}: needs a result or an error")
+    return ToolCall(**item)
+
+
 def load(path: str | Path) -> list[ToolCall]:
-    """Read a cassette written by :func:`save`."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return [ToolCall(**item) for item in data]
+    """Read a cassette written by :func:`save`.
+
+    The file is checked against what :func:`save` writes, so a hand-edited or truncated cassette
+    fails here with the step number instead of part-way through a replay. ``NaN`` and
+    ``Infinity`` are refused, as :func:`save` refuses them. Raises ``ValueError``.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_reject_constant)
+    except ValueError as exc:  # includes json.JSONDecodeError
+        raise ValueError(f"cassette {path}: {exc}") from exc
+    if not isinstance(data, list):
+        raise ValueError(f"cassette {path}: expected a list of steps, got {type(data).__name__}")
+    try:
+        return [_step(item, index) for index, item in enumerate(data)]
+    except ValueError as exc:
+        raise ValueError(f"cassette {path}: {exc}") from exc

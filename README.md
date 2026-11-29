@@ -11,7 +11,9 @@ or network, and scores the agent's trajectory against a gold trajectory.
 
 - **Replay.** A recorded run is served back call by call. Any call that differs from the
   cassette (name or arguments) stops the run with `ReplayMismatch`. Saving rejects NaN and infinite
-  arguments, which cannot be compared during replay.
+  arguments, which cannot be compared during replay. Loading checks each step (name, object
+  arguments, finite numbers, a result or an error) and raises `ValueError` naming the bad step,
+  so a hand-edited cassette fails before the replay starts.
 - **Trajectory match.** Predicted and gold tool calls are compared in order, using a longest
   common subsequence on tool name and arguments. Results are ignored by this score. The score
   reports matched steps, precision, recall, F1 and exact match.
