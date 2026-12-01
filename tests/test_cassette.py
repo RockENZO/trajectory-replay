@@ -56,7 +56,7 @@ def test_save_rejects_nonfinite_arguments_without_replacing_cassette(tmp_path, v
     save(GOLD, path)
     original = path.read_bytes()
 
-    with pytest.raises(ValueError, match="Out of range float"):
+    with pytest.raises(ValueError, match="step 0: arguments hold a non-finite number"):
         save([ToolCall("fetch", {"nested": [value]}, result="ok")], path)
 
     assert path.read_bytes() == original
@@ -102,9 +102,28 @@ def test_load_accepts_errors_empty_results_and_call_ids(tmp_path):
 
 def test_save_refuses_steps_without_result_or_error(tmp_path):
     path = tmp_path / "cassette.json"
-    with pytest.raises(ValueError, match="step 1 \\(write\\) has neither"):
+    with pytest.raises(ValueError, match="step 1: needs a result or an error"):
         save([GOLD[0], ToolCall("write", {})], path)
     assert not path.exists()
+
+
+@pytest.mark.parametrize(("bad_call", "diagnostic"), [
+    (ToolCall("", {}, result="ok"), "name must be a non-empty string"),
+    (ToolCall("fetch", [], result="ok"), "arguments must be an object"),
+    (ToolCall("fetch", {}, result=3), "result must be a string"),
+    (ToolCall("fetch", {}, error=3), "error must be a string"),
+    (ToolCall("fetch", {}, result="ok", call_id=3), "call_id must be a string"),
+])
+def test_save_validates_before_replacing_an_existing_cassette(tmp_path, bad_call, diagnostic):
+    path = tmp_path / "cassette.json"
+    save(GOLD, path)
+    original = path.read_bytes()
+
+    with pytest.raises(ValueError, match=f"step 1: {diagnostic}"):
+        save([GOLD[0], bad_call], path)
+
+    assert path.read_bytes() == original
+    assert load(path) == GOLD
 
 
 def test_replay_of_a_step_without_result_or_error_is_an_error_not_none():

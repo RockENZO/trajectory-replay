@@ -84,14 +84,13 @@ class Replayer:
 def save(calls: list[ToolCall], path: str | Path) -> None:
     """Write a cassette as sorted, indented JSON with finite numbers only.
 
-    Every step needs a result or an error, as :func:`load` requires. Nothing is written if a
+    Every step is validated against the same schema as :func:`load`. Nothing is written if a
     step is refused.
     """
     data = []
     for index, call in enumerate(calls):
-        if call.result is None and call.error is None:
-            raise ValueError(f"step {index} ({call.name}) has neither a result nor an error")
         item = asdict(call)
+        _validate_step(item, index)
         if item["call_id"] is None:  # keep cassettes written before call ids existed byte-identical
             del item["call_id"]
         data.append(item)
@@ -116,7 +115,7 @@ def _finite(value: Any) -> bool:
     return True
 
 
-def _step(item: Any, index: int) -> ToolCall:
+def _validate_step(item: Any, index: int) -> dict[str, Any]:
     if not isinstance(item, dict):
         raise ValueError(f"step {index}: expected an object, got {type(item).__name__}")
     missing = _REQUIRED - item.keys()
@@ -136,7 +135,7 @@ def _step(item: Any, index: int) -> ToolCall:
             raise ValueError(f"step {index}: {key} must be a string or null")
     if item.get("result") is None and item.get("error") is None:
         raise ValueError(f"step {index}: needs a result or an error")
-    return ToolCall(**item)
+    return item
 
 
 def load(path: str | Path) -> list[ToolCall]:
@@ -153,6 +152,6 @@ def load(path: str | Path) -> list[ToolCall]:
     if not isinstance(data, list):
         raise ValueError(f"cassette {path}: expected a list of steps, got {type(data).__name__}")
     try:
-        return [_step(item, index) for index, item in enumerate(data)]
+        return [ToolCall(**_validate_step(item, index)) for index, item in enumerate(data)]
     except ValueError as exc:
         raise ValueError(f"cassette {path}: {exc}") from exc
