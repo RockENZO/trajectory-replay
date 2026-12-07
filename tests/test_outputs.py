@@ -47,3 +47,32 @@ def test_aligned_pairs_follow_gold_order():
     gold = [c("fetch", url="a"), c("extract", text="t", field="p"), c("write", key="k", value="v")]
     pred = [c("fetch", url="a"), c("write", key="k", value="v")]
     assert aligned_pairs(pred, gold) == [(0, 0), (1, 2)]
+
+
+def e(name: str, error: str, **arguments: str) -> ToolCall:
+    return ToolCall(name, dict(arguments), error=error)
+
+
+def test_different_errors_are_not_exact():
+    gold = [e("read", "permission denied", path="a")]
+    pred = [e("read", "file not found", path="a")]
+    s = score_outputs(pred, gold)
+    assert s.compared == 1
+    assert s.exact == 0
+    assert s.mean_similarity < 1.0
+
+
+def test_same_error_is_exact():
+    gold = [e("read", "Permission denied", path="a")]
+    pred = [e("read", "permission  denied", path="a")]
+    s = score_outputs(pred, gold)
+    assert (s.exact, s.mean_similarity) == (1, 1.0)
+
+
+def test_failed_call_never_matches_a_successful_one():
+    gold = [e("read", "permission denied", path="a")]
+    for result in ("", "permission denied"):
+        s = score_outputs([c("read", result, path="a")], gold)
+        assert (s.compared, s.exact, s.mean_similarity) == (1, 0, 0.0)
+        s = score_outputs(gold, [c("read", result, path="a")])
+        assert (s.compared, s.exact, s.mean_similarity) == (1, 0, 0.0)
