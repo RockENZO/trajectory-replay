@@ -3,6 +3,10 @@
 Trajectory scoring ignores results. This module scores what a tool returned for the
 calls that matched the gold trajectory. It is a text comparison, not a judgement of
 whether the agent's final answer is correct.
+
+A call that raised is compared by its error text, as replay treats it (an error wins
+over a result). A failed call never matches a successful one, even when the result is
+empty, and two failed calls match only when their error texts do.
 """
 
 from __future__ import annotations
@@ -42,6 +46,22 @@ class OutputScore:
         return self.exact / self.compared if self.compared else 0.0
 
 
+def _outcome(call: ToolCall) -> tuple[bool, str | None]:
+    """(failed, text) for a call, using the same precedence as replay: an error wins."""
+    if call.error is not None:
+        return True, call.error
+    return False, call.result
+
+
+def _compare(predicted: ToolCall, gold: ToolCall) -> tuple[float, bool]:
+    """(similarity, exact) of two aligned calls' outcomes."""
+    p_failed, p_text = _outcome(predicted)
+    g_failed, g_text = _outcome(gold)
+    if p_failed != g_failed:
+        return 0.0, False
+    return output_similarity(p_text, g_text), normalize_output(p_text) == normalize_output(g_text)
+
+
 def score_outputs(predicted: list[ToolCall], gold: list[ToolCall]) -> OutputScore:
     """Score results of calls aligned by :func:`trajectory.aligned_pairs`.
 
@@ -54,8 +74,7 @@ def score_outputs(predicted: list[ToolCall], gold: list[ToolCall]) -> OutputScor
     sims = []
     exact = 0
     for i, j in pairs:
-        sim = output_similarity(predicted[i].result, gold[j].result)
+        sim, same = _compare(predicted[i], gold[j])
         sims.append(sim)
-        if normalize_output(predicted[i].result) == normalize_output(gold[j].result):
-            exact += 1
+        exact += same
     return OutputScore(compared=len(pairs), exact=exact, mean_similarity=sum(sims) / len(sims))

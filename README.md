@@ -18,7 +18,8 @@ or network, and scores the agent's trajectory against a gold trajectory.
   reports matched steps, precision, recall, F1 and exact match.
 - **Output match (optional).** For the calls that matched the gold trajectory, `score_outputs`
   compares the returned text after casefolding and collapsing whitespace. It reports how many
-  results were identical and a mean character-level similarity in [0, 1]. Calls that did not
+  results were identical and a mean character-level similarity in [0, 1]. A call that raised is
+  compared by its error text; a failed call never matches a successful one. Calls that did not
   match contribute nothing, so read it next to the trajectory score.
 
 Planned, not in this release: latency and token cost per step, and frozen task suites run
