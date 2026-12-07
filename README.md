@@ -37,11 +37,11 @@ run has been measured, and each row will record the device, model digest and pac
 ## Quickstart
 
 ```bash
-uv sync --extra dev
+uv sync --locked --extra dev
 uv run pytest -q
 ```
 
-Python 3.10 or newer. No API keys, GPU or network access are needed for the tests.
+Python 3.10 or newer. `uv.lock` pins every dependency, including the optional extras; CI installs it with `--locked`. No API keys, GPU or network access are needed for the tests.
 
 ## Example
 
