@@ -10,7 +10,8 @@ or network, and scores the agent's trajectory against a gold trajectory.
 ## What it measures
 
 - **Replay.** A recorded run is served back call by call. Any call that differs from the
-  cassette (name or arguments) stops the run with `ReplayMismatch`. Saving and loading share the
+  cassette (name or arguments) stops the run with `ReplayMismatch`, including a call to a tool the
+  recording never used (`Replayer.tools()` answers for any tool name). Saving and loading share the
   same validation for step names, object arguments, finite numbers, and result/error fields.
   A bad step raises `ValueError` with its index before saving replaces an existing file or replay begins.
 - **Trajectory match.** Predicted and gold tool calls are compared in order, using a longest
