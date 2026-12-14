@@ -76,3 +76,17 @@ def test_replay_stops_at_the_first_regression():
     ]
     with pytest.raises(ReplayMismatch):
         run_agent(scripted(regressed), "get the price", Replayer(live.trajectory).tools())
+
+
+def test_replay_refuses_a_tool_the_recording_never_called():
+    # The live run never wrote; a regressed agent that calls write must not be told
+    # "unknown tool" and allowed to finish, it must stop with ReplayMismatch.
+    live = run_agent(scripted(PLAN[:2] + [{"final": "12.50"}]), "get the price", make_tools(FIXTURES, {}))
+    regressed = PLAN[:2] + [PLAN[2], {"final": "12.50"}]
+    replayer = Replayer(live.trajectory)
+    with pytest.raises(ReplayMismatch, match="unexpected extra call: write"):
+        run_agent(scripted(regressed), "get the price", replayer.tools())
+
+    empty = Replayer([])
+    with pytest.raises(ReplayMismatch):
+        run_agent(scripted([PLAN[0], {"final": "x"}]), "task", empty.tools())

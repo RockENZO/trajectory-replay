@@ -102,3 +102,14 @@ def test_null_primary_keys_fall_back_to_present_aliases():
         result=None, output="a.txt", call_id=None,
     )])
     assert object_call == ToolCall("bash", {"command": "ls"}, result="a.txt", call_id=None)
+
+
+def test_async_tools_refuse_a_tool_the_recording_never_called():
+    tools = Replayer([ToolCall("a", {}, result="one")]).async_tools()
+    assert "b" in tools
+
+    async def go():
+        with pytest.raises(ReplayMismatch):
+            await tools["b"]()
+
+    asyncio.run(go())

@@ -31,6 +31,30 @@ class ReplayMismatch(Exception):
     """Raised when a replayed run diverges from the recorded cassette."""
 
 
+class _ReplayTools(dict):
+    """Replay tools keyed by name that also answer for names the cassette never used.
+
+    An agent loop that checks ``name in tools`` would otherwise treat a tool the recording never
+    called as unknown and carry on, so a divergence would not raise ``ReplayMismatch``.
+    """
+
+    def __init__(self, make: Callable[[str], Callable[..., Any]], names: set[str]) -> None:
+        super().__init__({name: make(name) for name in names})
+        self._make_tool = make
+
+    def __contains__(self, key: object) -> bool:
+        return isinstance(key, str) or super().__contains__(key)
+
+    def __missing__(self, key: str) -> Callable[..., Any]:
+        if not isinstance(key, str):
+            raise KeyError(key)
+        tool = self[key] = self._make_tool(key)
+        return tool
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        return self[key] if key in self else default
+
+
 class Replayer:
     """Serves recorded results in order and refuses any call that differs."""
 
@@ -39,9 +63,12 @@ class Replayer:
         self._pos = 0
 
     def tools(self) -> dict[str, Callable[..., str]]:
-        """Return replay tools for every tool name in the cassette."""
-        names = {step.name for step in self._steps}
-        return {name: self._make(name) for name in names}
+        """Return replay tools for every tool name in the cassette.
+
+        Looking up any other name also returns a replay tool, which raises ``ReplayMismatch``
+        when called, so a call to a tool the recording never used stops the run.
+        """
+        return _ReplayTools(self._make, {step.name for step in self._steps})
 
     def async_tools(self) -> dict[str, Callable[..., Awaitable[str]]]:
         """Like :meth:`tools`, for agents whose tools are coroutines. Same order and mismatch rules."""
@@ -51,7 +78,7 @@ class Replayer:
 
             return call
 
-        return {name: wrap(fn) for name, fn in self.tools().items()}
+        return _ReplayTools(lambda name: wrap(self._make(name)), {step.name for step in self._steps})
 
     def _make(self, name: str) -> Callable[..., str]:
         def call(**arguments: Any) -> str:
