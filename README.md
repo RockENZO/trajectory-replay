@@ -85,6 +85,17 @@ pip install -e ".[dev,agents]"
 PYTHONPATH=src python -m pytest -q tests/test_openai_agents_recording.py
 ```
 
+## LangChain recording
+
+`examples/langchain_recording.py` runs a LangChain agent built with `langchain.agents.create_agent`. Its three tools (fetch, extract, write) are LangChain tools, and a callback handler records each call with its arguments and the text the agent received. A scripted chat model replaces the LLM, so the run is offline and needs no API key. A tool error is returned to the model as text, and the recording stores that same text. `tests/test_langchain_recording.py` checks that the recorded calls replay exactly and that the failed call's text matches the agent's tool message.
+
+The extra pins `langchain==1.0.0` and `langgraph==1.0.0`. Later 1.0.x releases import a `langgraph` symbol that these 1.0.x `langgraph` builds lack, and LangChain 1.7 needs Python 3.11 or later, while this package supports 3.10.
+
+```bash
+pip install -e ".[dev,langchain]"
+PYTHONPATH=src python -m pytest -q tests/test_langchain_recording.py
+```
+
 ## Microsoft Agent Framework recording
 
 `examples/agent_framework_recording.py` runs a Microsoft Agent Framework agent (`agent-framework`, 1.0 or later) whose tools record their own calls, with a scripted chat client in place of an LLM. The run is offline and needs no API key. `tests/test_agent_framework_recording.py` checks that the recorded calls replay exactly.
