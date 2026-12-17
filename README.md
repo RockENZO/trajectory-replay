@@ -85,6 +85,10 @@ pip install -e ".[dev,agents]"
 PYTHONPATH=src python -m pytest -q tests/test_openai_agents_recording.py
 ```
 
+## Releasing
+
+Publishing runs from `.github/workflows/release.yml` when a GitHub release is published. The tag must be `v` plus the version in `pyproject.toml`. The workflow uses PyPI trusted publishing, so no token is stored. The PyPI pending publisher needs: project `trajectory-replay`, owner `RockENZO`, repository `trajectory-replay`, workflow `release.yml`, environment `pypi`.
+
 ## LangChain recording
 
 `examples/langchain_recording.py` runs a LangChain agent built with `langchain.agents.create_agent`. Its three tools (fetch, extract, write) are LangChain tools, and a callback handler records each call with its arguments and the text the agent received. A scripted chat model replaces the LLM, so the run is offline and needs no API key. A tool error is returned to the model as text, and the recording stores that same text. `tests/test_langchain_recording.py` checks that the recorded calls replay exactly and that the failed call's text matches the agent's tool message.
