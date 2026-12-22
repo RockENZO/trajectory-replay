@@ -93,7 +93,7 @@ Publishing runs from `.github/workflows/release.yml` when a GitHub release is pu
 
 `examples/langchain_recording.py` runs a LangChain agent built with `langchain.agents.create_agent`. Its three tools (fetch, extract, write) are LangChain tools, and a callback handler records each call with its arguments and the text the agent received. A scripted chat model replaces the LLM, so the run is offline and needs no API key. A tool error is returned to the model as text, and the recording stores that same text. `tests/test_langchain_recording.py` checks that the recorded calls replay exactly and that the failed call's text matches the agent's tool message.
 
-The extra pins `langchain==1.0.0` and `langgraph==1.0.0`. Later 1.0.x releases import a `langgraph` symbol that these 1.0.x `langgraph` builds lack, and LangChain 1.7 needs Python 3.11 or later, while this package supports 3.10.
+The extra allows `langchain` 1.4 (from 1.4.10) and `langgraph` 1.2 (from 1.2.25). LangChain 1.5 and LangGraph 1.3 need Python 3.11 or later, while this package supports 3.10.
 
 ```bash
 pip install -e ".[dev,langchain]"
