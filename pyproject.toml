@@ -35,6 +35,7 @@ agentframework = ["agent-framework-core>=1.24.0"]
 openai = ["openai>=1.40"]
 # Upper bounds: langchain 1.5 and langgraph 1.3 dropped Python 3.10, which this package supports.
 langchain = ["langchain>=1.4.10,<1.5", "langgraph>=1.2.25,<1.3"]
+langfuse = ["opentelemetry-sdk>=1.30", "langfuse>=4.18,<5"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/trajectory_replay"]
