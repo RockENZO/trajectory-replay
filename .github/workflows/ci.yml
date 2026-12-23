@@ -23,5 +23,5 @@ jobs:
           require-checksums: true
           python-version: ${{ matrix.python-version }}
       # --locked fails the job when uv.lock no longer matches pyproject.toml.
-      - run: uv sync --locked --extra dev --extra mcp --extra agents --extra agentframework --extra openai --extra langchain
+      - run: uv sync --locked --extra dev --extra mcp --extra agents --extra agentframework --extra openai --extra langchain --extra langfuse
       - run: uv run pytest -q

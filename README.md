@@ -89,6 +89,15 @@ PYTHONPATH=src python -m pytest -q tests/test_openai_agents_recording.py
 
 Publishing runs from `.github/workflows/release.yml` when a GitHub release is published. The tag must be `v` plus the version in `pyproject.toml`. The workflow uses PyPI trusted publishing, so no token is stored. The PyPI pending publisher needs: project `trajectory-replay`, owner `RockENZO`, repository `trajectory-replay`, workflow `release.yml`, environment `pypi`.
 
+## Langfuse trace export
+
+`trajectory_replay.langfuse_export.export_trajectory(calls, tracer_provider)` writes a recorded run as one OpenTelemetry trace in Langfuse's attribute format: a root span, then one `tool` span per call, in order, with arguments, result and error. Nothing is sent by the package. The caller chooses the exporter. `tests/test_langfuse_export.py` uses an in-memory exporter and checks the attribute names against the `langfuse` SDK (pinned to 4.18, the last release that supports Python 3.10). Uploading to Langfuse Cloud or a self-hosted server is not included, and needs an account and keys.
+
+```bash
+pip install -e ".[dev,langfuse]"
+PYTHONPATH=src python -m pytest -q tests/test_langfuse_export.py
+```
+
 ## LangChain recording
 
 `examples/langchain_recording.py` runs a LangChain agent built with `langchain.agents.create_agent`. Its three tools (fetch, extract, write) are LangChain tools, and a callback handler records each call with its arguments and the text the agent received. A scripted chat model replaces the LLM, so the run is offline and needs no API key. A tool error is returned to the model as text, and the recording stores that same text. `tests/test_langchain_recording.py` checks that the recorded calls replay exactly and that the failed call's text matches the agent's tool message.
