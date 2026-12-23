@@ -66,3 +66,16 @@ def test_attribute_names_match_the_langfuse_sdk() -> None:
     assert lf.OBSERVATION_OUTPUT == names.OBSERVATION_OUTPUT
     assert lf.OBSERVATION_LEVEL == names.OBSERVATION_LEVEL
     assert lf.OBSERVATION_STATUS_MESSAGE == names.OBSERVATION_STATUS_MESSAGE
+
+
+def test_export_inside_another_span_starts_a_separate_trace() -> None:
+    provider, exporter = _provider()
+    outer = provider.get_tracer("app").start_span("request")
+    from opentelemetry import trace
+
+    with trace.use_span(outer, end_on_exit=True):
+        lf.export_trajectory([ToolCall("fetch", {"url": "u"}, result="r")], provider, trace_name="run")
+    spans = {s.name: s for s in exporter.get_finished_spans()}
+    assert spans["run"].context.trace_id != spans["request"].context.trace_id
+    assert spans["fetch"].context.trace_id == spans["run"].context.trace_id
+    assert spans["fetch"].parent.span_id == spans["run"].context.span_id

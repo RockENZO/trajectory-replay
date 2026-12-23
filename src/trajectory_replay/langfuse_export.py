@@ -51,8 +51,10 @@ def export_trajectory(calls: Iterable[ToolCall], tracer_provider: Any, *, trace_
     The spans end immediately, so the call's timing is not recorded. Only the order, arguments,
     result and error are exported.
     """
+    from opentelemetry.context import Context
+
     tracer = tracer_provider.get_tracer("trajectory_replay")
-    with tracer.start_as_current_span(trace_name, attributes={TRACE_NAME: trace_name}):
+    with tracer.start_as_current_span(trace_name, context=Context(), attributes={TRACE_NAME: trace_name}):
         for index, call in enumerate(calls):
             with tracer.start_as_current_span(call.name, attributes=call_attributes(index, call)):
                 pass
