@@ -55,3 +55,12 @@ def test_failed_tool_records_the_text_the_model_received(tmp_path: Path) -> None
     # Replay returns the same text rather than raising.
     replayer = Replayer(load(out))
     assert replayer.tools()["fetch"](url="https://missing.example/item") == recorded[0].result
+
+
+def test_recorder_keeps_arguments_a_tool_changed_in_place() -> None:
+    recorder = example.Recorder()
+    inputs = {"queue": [3, 1, 2]}
+    recorder.on_tool_start({"name": "drain"}, "", run_id=1, inputs=inputs)
+    inputs["queue"].clear()  # what the tool does with its argument
+    recorder.on_tool_end("6", run_id=1)
+    assert recorder.calls[0].arguments == {"queue": [3, 1, 2]}

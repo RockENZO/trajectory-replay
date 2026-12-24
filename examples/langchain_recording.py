@@ -6,6 +6,7 @@ arguments and the text the agent saw. A scripted chat model stands in for the LL
 runs offline with no API key.
 """
 
+import copy
 import functools
 from pathlib import Path
 from typing import Any
@@ -61,7 +62,7 @@ class Recorder(BaseCallbackHandler):
 
     def on_tool_start(self, serialized: dict[str, Any], input_str: str, *, run_id: Any,
                       inputs: dict[str, Any] | None = None, **kwargs: Any) -> None:
-        self._open[run_id] = (str(serialized.get("name")), dict(inputs or {}))
+        self._open[run_id] = (str(serialized.get("name")), copy.deepcopy(inputs or {}))
 
     def on_tool_end(self, output: Any, *, run_id: Any, **kwargs: Any) -> None:
         name, arguments = self._open.pop(run_id)

@@ -8,6 +8,7 @@ in for the LLM, so the example runs offline with no API key.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -57,15 +58,16 @@ class Recorder:
 
     def wrap(self, name: str, fn):
         def call(**arguments: Any) -> str:
+            asked = copy.deepcopy(arguments)  # a tool may change its arguments in place
             try:
                 result = fn(**arguments)
             except Exception as exc:
                 # The SDK turns the exception into model-visible text. Record that text, since it
                 # is what the agent saw, then re-raise so the SDK still handles the failure.
                 seen = default_tool_error_function(None, exc)
-                self.calls.append(ToolCall(name, dict(arguments), result=seen))
+                self.calls.append(ToolCall(name, asked, result=seen))
                 raise
-            self.calls.append(ToolCall(name, dict(arguments), result=result))
+            self.calls.append(ToolCall(name, asked, result=result))
             return result
         return call
 

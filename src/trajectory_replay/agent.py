@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -30,6 +31,7 @@ def run_agent(
 
     Tool errors are recorded in the trajectory and returned to the model.
     ReplayMismatch is not caught, so a replay stops at the first divergence.
+    Arguments are recorded as the model sent them, even if a tool changes them in place.
     """
     history: list[dict[str, Any]] = [{"role": "user", "content": task}]
     trajectory: list[ToolCall] = []
@@ -40,8 +42,10 @@ def run_agent(
 
         name = action.get("tool", "")
         arguments = action.get("arguments", {})
+        # A tool may sort or pop a list it was given. The cassette must hold what was asked.
+        asked = copy.deepcopy(arguments)
         if name not in tools:
-            trajectory.append(ToolCall(name, arguments, error="unknown tool"))
+            trajectory.append(ToolCall(name, asked, error="unknown tool"))
             history.append({"role": "tool", "name": name, "content": "error: unknown tool"})
             continue
         try:
@@ -49,9 +53,9 @@ def run_agent(
         except ReplayMismatch:
             raise
         except Exception as exc:  # tool failures are data for the agent, not crashes
-            trajectory.append(ToolCall(name, arguments, error=str(exc)))
+            trajectory.append(ToolCall(name, asked, error=str(exc)))
             history.append({"role": "tool", "name": name, "content": f"error: {exc}"})
             continue
-        trajectory.append(ToolCall(name, arguments, result=result))
+        trajectory.append(ToolCall(name, asked, result=result))
         history.append({"role": "tool", "name": name, "content": result})
     return RunResult(answer=None, trajectory=trajectory, stopped="max_steps")

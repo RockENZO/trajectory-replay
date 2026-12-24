@@ -134,3 +134,9 @@ def test_replay_mismatch_stops_the_run_instead_of_reaching_the_model(tmp_path: P
     finally:
         diverging_server.shutdown()
         diverging_server.server_close()
+
+
+@pytest.mark.parametrize("stub", [[("drain", {"queue": [3, 1, 2]})]], indirect=True)
+def test_run_keeps_arguments_a_tool_changed_in_place(stub) -> None:
+    calls = example.run(stub, "m", "task", {"drain": lambda queue: str(queue.clear())})
+    assert calls[0].arguments == {"queue": [3, 1, 2]}
