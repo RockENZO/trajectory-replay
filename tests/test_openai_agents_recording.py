@@ -48,3 +48,14 @@ def test_failed_tool_records_what_the_agent_saw(tmp_path: Path) -> None:
     # Replay returns the text the agent received, not a raised exception.
     replayer = Replayer(load(out))
     assert replayer.tools()["fetch"](url="https://missing.example/item") == seen
+
+
+def test_recorder_keeps_arguments_a_tool_changed_in_place() -> None:
+    recorder = example.Recorder()
+
+    def drain(queue: list) -> str:
+        queue.clear()
+        return "ok"
+
+    recorder.wrap("drain", drain)(queue=[3, 1, 2])
+    assert recorder.calls[0].arguments == {"queue": [3, 1, 2]}

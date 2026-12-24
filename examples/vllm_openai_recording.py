@@ -12,6 +12,7 @@ speaks the same wire format, so they run offline with no GPU and no model weight
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -94,16 +95,17 @@ def run(base_url: str, model: str, task: str, tools: dict[str, Any], max_steps: 
         for call in message.tool_calls:
             name = call.function.name
             arguments = json.loads(call.function.arguments or "{}")
+            asked = copy.deepcopy(arguments)  # a tool may change its arguments in place
             try:
                 result = tools[name](**arguments)
             except ReplayMismatch:
                 raise  # a replay stops at the first divergence, it is not a tool error
             except Exception as exc:  # a tool error is part of the trajectory
                 text = f"{ERROR_PREFIX}{exc}"
-                trajectory.append(ToolCall(name, arguments, result=text))
+                trajectory.append(ToolCall(name, asked, result=text))
             else:
                 text = result
-                trajectory.append(ToolCall(name, arguments, result=result))
+                trajectory.append(ToolCall(name, asked, result=result))
             messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
     return trajectory
 

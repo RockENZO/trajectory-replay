@@ -90,3 +90,29 @@ def test_replay_refuses_a_tool_the_recording_never_called():
     empty = Replayer([])
     with pytest.raises(ReplayMismatch):
         run_agent(scripted([PLAN[0], {"final": "x"}]), "task", empty.tools())
+
+
+def test_trajectory_keeps_arguments_a_tool_changed_in_place():
+    # The recording used to hold the emptied list, so replaying the same agent was refused.
+    def plan():
+        return [
+            {"tool": "drain", "arguments": {"queue": [3, 1, 2]}},
+            {"tool": "fail", "arguments": {"queue": [3, 1, 2]}},
+            {"final": "done"},
+        ]
+
+    def drain(queue):
+        total = sum(queue)
+        queue.clear()
+        return str(total)
+
+    def fail(queue):
+        queue.pop()
+        raise ValueError("no")
+
+    live = run_agent(scripted(plan()), "task", {"drain": drain, "fail": fail})
+    assert [call.arguments for call in live.trajectory] == [{"queue": [3, 1, 2]}] * 2
+
+    replayer = Replayer(live.trajectory)
+    assert run_agent(scripted(plan()), "task", replayer.tools()).answer == "done"
+    replayer.assert_exhausted()

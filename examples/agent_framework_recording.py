@@ -8,6 +8,7 @@ runs offline with no API key.
 from __future__ import annotations
 
 import asyncio
+import copy
 from pathlib import Path
 from typing import Annotated, Any, Sequence
 
@@ -53,15 +54,16 @@ class Recorder:
 
     def wrap(self, name: str, fn):
         def call(**arguments: Any) -> str:
+            asked = copy.deepcopy(arguments)  # a tool may change its arguments in place
             try:
                 result = fn(**arguments)
             except Exception:
                 # Agent Framework returns FAILURE_TEXT to the model in place of the exception.
                 # Record that text, since it is what the agent saw, then re-raise so the
                 # framework still handles the failure.
-                self.calls.append(ToolCall(name, dict(arguments), result=FAILURE_TEXT))
+                self.calls.append(ToolCall(name, asked, result=FAILURE_TEXT))
                 raise
-            self.calls.append(ToolCall(name, dict(arguments), result=result))
+            self.calls.append(ToolCall(name, asked, result=result))
             return result
         return call
 
